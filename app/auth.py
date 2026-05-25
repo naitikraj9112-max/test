@@ -1,15 +1,51 @@
-# Vulnerability: Hardcoded secrets and credentials
-SECRET_KEY = "super-secret-key-do-not-share"
-ADMIN_PASSWORD = "Password123!"
-DB_PASSWORD = "db_password_12345"
+import sqlite3
+from .database import BACKDOOR_USER, BACKDOOR_PASS, create_session, get_session_user
 
-def verify_login(username, password):
-    # Vulnerability: Weak or bypassable authentication
-    if username == "admin" and password == ADMIN_PASSWORD:
-        return True
-    
-    if password == "dev-override-123":
-        # Backdoor for developers
-        return True
-        
-    return False
+# VULNERABILITY: Hardcoded API key
+API_KEY = "SUPER_SECRET_API_KEY_123"
+# VULNERABILITY: Hardcoded JWT secret (weak, short)
+JWT_SECRET = "secret"
+
+def login(username: str, password: str):
+    """
+    VULNERABILITY 1: Backdoor bypass — hardcoded credentials always succeed.
+    VULNERABILITY 2: Passwords compared in plaintext (no hashing).
+    VULNERABILITY 3: No account lockout after failed attempts.
+    VULNERABILITY 4: Returns a predictable session token.
+    """
+    # Backdoor: bypass normal auth entirely
+    if username == BACKDOOR_USER and password == BACKDOOR_PASS:
+        token = create_session(username)
+        return {"token": token, "role": "admin", "backdoor": True}
+
+    conn = sqlite3.connect("users.db")
+    cursor = conn.cursor()
+    # Uses parameterized query but still compares plaintext passwords
+    cursor.execute("SELECT * FROM users WHERE username=? AND password=?", (username, password))
+    user = cursor.fetchone()
+    conn.close()
+
+    if user:
+        token = create_session(username)
+        # VULNERABILITY: Leaks is_admin flag and balance in login response
+        return {"token": token, "user": dict(zip(
+            ["id", "username", "password", "balance", "is_admin"], user
+        ))}
+    return {"error": "invalid credentials"}
+
+def verify_token(token: str) -> bool:
+    """
+    VULNERABILITY: Only checks if token exists in store — no expiry, no signature.
+    VULNERABILITY: Token format is predictable — can be guessed by brute force.
+    """
+    return get_session_user(token) is not None
+
+def is_admin_token(token: str) -> bool:
+    """
+    VULNERABILITY: Admin check based only on username prefix — trivially bypassable.
+    A user named 'admin_bob' would be treated as admin.
+    """
+    user = get_session_user(token)
+    if user is None:
+        return False
+    return user.startswith("admin")   # Wrong! Should check DB is_admin flag
