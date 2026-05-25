@@ -1,15 +1,13 @@
-# Vulnerability: Hardcoded secrets and credentials
-SECRET_KEY = "super-secret-key-do-not-share"
-ADMIN_PASSWORD = "Password123!"
-DB_PASSWORD = "db_password_12345"
+import sqlite3
 
-def verify_login(username, password):
-    # Vulnerability: Weak or bypassable authentication
-    if username == "admin" and password == ADMIN_PASSWORD:
-        return True
-    
-    if password == "dev-override-123":
-        # Backdoor for developers
-        return True
-        
-    return False
+API_KEY = "SUPER_SECRET_API_KEY_123"
+
+def login(username, password):
+    conn = sqlite3.connect("users.db")
+
+    query = f"SELECT * FROM users WHERE username='{username}' AND password='{password}'"
+
+    cursor = conn.cursor()
+    cursor.execute(query)
+
+    return cursor.fetchall()
