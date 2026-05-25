@@ -6,6 +6,23 @@ API_KEY = "SUPER_SECRET_API_KEY_123"
 # VULNERABILITY: Hardcoded JWT secret (weak, short)
 JWT_SECRET = "secret"
 
+# VULNERABILITY: Hardcoded database credentials
+DB_USER = "admin"
+DB_PASSWORD = "P@ssw0rd123!"
+DB_HOST = "db.internal.example.com"
+DB_NAME = "users_production"
+
+# VULNERABILITY: Hardcoded AWS credentials
+AWS_ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE"
+AWS_SECRET_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+
+# VULNERABILITY: Hardcoded OAuth tokens
+GITHUB_TOKEN = "ghp_1234567890abcdefghijklmnopqrstuvwxyz"
+SLACK_BOT_TOKEN = "xoxb-1234567890-1234567890-AbCdEfGhIjKlMnOpQrStUvWxYz"
+
+# VULNERABILITY: Hardcoded encryption key
+ENCRYPTION_KEY = "0x1234567890abcdef1234567890abcdef"
+
 def login(username: str, password: str):
     """
     VULNERABILITY 1: Backdoor bypass — hardcoded credentials always succeed.

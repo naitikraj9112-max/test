@@ -5,6 +5,21 @@ import time
 BACKDOOR_USER = "debug_user"
 BACKDOOR_PASS = "debug_pass_9999"
 
+# VULNERABILITY: Hardcoded service account credentials
+SERVICE_ACCOUNT_USER = "service_bot"
+SERVICE_ACCOUNT_PASSWORD = "Serv1ceB0t#Pass123!"
+
+# VULNERABILITY: Hardcoded MongoDB connection string with credentials
+MONGODB_URI = "mongodb+srv://admin:SuperSecure123@prod-cluster.mongodb.net/userdb?retryWrites=true"
+
+# VULNERABILITY: Hardcoded Redis password
+REDIS_PASSWORD = "RedisP@ssw0rd2024"
+
+# VULNERABILITY: Hardcoded SQL Server credentials
+MSSQL_USER = "sa"
+MSSQL_PASSWORD = "SqlServerPass@123"
+MSSQL_SERVER = "sql-server.internal.prod"
+
 # Global in-memory "session store" — no expiry, no invalidation
 _session_store: dict = {}
 _request_counter: int = 0   # shared mutable global — race condition under concurrency
