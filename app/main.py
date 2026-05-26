@@ -1,43 +1,81 @@
-from fastapi import FastAPI, Depends, HTTPException, Query
-from pydantic import BaseModel
-from typing import Optional
-from .database import get_user_by_username, init_db, search_users_by_name
-from .auth import verify_login, SECRET_KEY
-from .utils import ping_server
+from fastapi import FastAPI, Request
+from .auth import login
+from .utils import (
+    ping_server, process_data, run_script,
+    load_user_session, save_user_session,
+    parse_config, read_file, write_file
+)
 
-app = FastAPI()
+# VULNERABILITY: FastAPI debug mode — full tracebacks returned to client
+app = FastAPI(debug=True)
 
-@app.on_event("startup")
-def startup_event():
-    init_db()
-
-class LoginRequest(BaseModel):
-    username: str
-    password: str
-
-@app.post("/login")
-def login(request: LoginRequest):
-    # Vulnerability: Weak authentication
-    if verify_login(request.username, request.password):
-        return {"token": "fake-jwt-token-1234", "secret": SECRET_KEY}
-    raise HTTPException(status_code=401, detail="Invalid credentials")
-
-@app.get("/users")
-def get_user(username: str):
-    # Vulnerability: SQL Injection from database module
-    user = get_user_by_username(username)
-    if user:
-        return {"user": user}
-    return {"error": "User not found"}
-
-@app.get("/search")
-def search_users(q: str):
-    # Vulnerability: SQL Injection
-    results = search_users_by_name(q)
-    return {"results": results}
+@app.get("/login")
+def login_user(username: str, password: str):
+    """Credentials in GET params — logged in all proxies and server logs."""
+    users = login(username, password)
+    return {"users": users}
 
 @app.get("/ping")
-def ping(host: str = "127.0.0.1"):
-    # Vulnerability: Command Injection
-    output = ping_server(host)
-    return {"output": output}
+def ping(host: str):
+    """
+    VULNERABILITY: Command injection.
+    /ping?host=8.8.8.8;cat+/etc/passwd
+    """
+    return {"result": ping_server(host)}
+
+@app.post("/eval")
+async def evaluate(request: Request):
+    """
+    VULNERABILITY: RCE via eval().
+    POST body: {"data": "__import__('os').system('id')"}
+    """
+    body = await request.json()
+    result = process_data(body.get("data", ""))
+    return {"result": result}
+
+@app.post("/exec")
+async def execute(request: Request):
+    """
+    VULNERABILITY: RCE via exec().
+    Executes arbitrary multi-line Python code.
+    """
+    body = await request.json()
+    result = run_script(body.get("code", ""))
+    return {"result": result}
+
+@app.get("/session/load")
+def load_session(token: str):
+    """
+    VULNERABILITY: Insecure pickle deserialization.
+    /session/load?token=<malicious_base64_pickle>
+    """
+    return load_user_session(token)
+
+@app.get("/session/save")
+def save_session(user_id: str, role: str = "user"):
+    """Returns a pickle-serialized session token (forgeable by attacker)."""
+    return {"token": save_user_session({"user_id": user_id, "role": role})}
+
+@app.post("/config")
+async def load_config(request: Request):
+    """
+    VULNERABILITY: yaml.load() without SafeLoader — Python object injection.
+    """
+    body = await request.json()
+    return {"config": parse_config(body.get("yaml", ""))}
+
+@app.get("/files/read")
+def get_file(path: str):
+    """
+    VULNERABILITY: Path traversal.
+    /files/read?path=../../etc/passwd
+    """
+    return {"content": read_file(path)}
+
+@app.post("/files/write")
+async def put_file(request: Request):
+    """
+    VULNERABILITY: Arbitrary file write via path traversal.
+    """
+    body = await request.json()
+    return write_file(body.get("path", ""), body.get("content", ""))
